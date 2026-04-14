@@ -1,0 +1,388 @@
+# ============================================================
+# USE NON-GUI BACKEND (Fixes tkinter circular import)
+# ============================================================
+import matplotlib
+matplotlib.use('Agg')  # <-- THIS MUST BE BEFORE importing pyplot
+
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+import pandas as pd
+from matplotlib.gridspec import GridSpec
+import warnings
+import os
+
+# Suppress warnings
+warnings.filterwarnings('ignore')
+
+# ============================================================
+# 1. GENERATE SAMPLE DATA
+# ============================================================
+
+np.random.seed(42)
+
+months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+sales_data = pd.DataFrame({
+    'Month': months,
+    'Revenue': np.random.randint(20000, 80000, 12),
+    'Profit': np.random.randint(5000, 30000, 12),
+    'Expenses': np.random.randint(10000, 40000, 12),
+    'Customers': np.random.randint(100, 500, 12)
+})
+
+categories = ['Electronics', 'Clothing', 'Food', 'Books', 'Sports', 'Home']
+category_data = pd.DataFrame({
+    'Category': categories,
+    'Sales': np.random.randint(5000, 50000, 6),
+    'Returns': np.random.randint(100, 3000, 6)
+})
+
+demographics = pd.DataFrame({
+    'Age': np.random.normal(35, 10, 500).astype(int),
+    'Income': np.random.normal(55000, 15000, 500),
+    'Spending_Score': np.random.randint(1, 100, 500),
+    'Gender': np.random.choice(['Male', 'Female'], 500),
+    'Region': np.random.choice(['North', 'South', 'East', 'West'], 500)
+})
+
+dates = pd.date_range(start='2023-01-01', periods=365, freq='D')
+time_series_data = pd.DataFrame({
+    'Date': dates,
+    'Daily_Sales': np.cumsum(np.random.randn(365) * 100 + 50),
+    'Website_Visits': np.random.poisson(1000, 365) + np.sin(
+        np.linspace(0, 4 * np.pi, 365)) * 200
+})
+
+correlation_data = pd.DataFrame({
+    'Marketing': np.random.randint(1000, 10000, 100),
+    'Social_Media': np.random.randint(100, 5000, 100),
+    'Email': np.random.randint(500, 8000, 100),
+    'SEO_Score': np.random.randint(20, 100, 100),
+    'Conversions': np.random.randint(50, 500, 100)
+})
+correlation_data['Revenue'] = (
+    correlation_data['Marketing'] * 2.5 +
+    correlation_data['Social_Media'] * 1.2 +
+    np.random.normal(0, 5000, 100)
+)
+
+# ============================================================
+# 2. SET STYLE AND CREATE DASHBOARD
+# ============================================================
+
+sns.set_style("darkgrid")
+sns.set_palette("husl")
+
+fig = plt.figure(figsize=(24, 18), facecolor='#1a1a2e')
+fig.suptitle('BUSINESS ANALYTICS DASHBOARD 2024',
+             fontsize=28, fontweight='bold', color='white', y=0.98)
+
+gs = GridSpec(4, 4, figure=fig, hspace=0.4, wspace=0.35,
+              left=0.05, right=0.95, top=0.93, bottom=0.05)
+
+text_color = 'white'
+title_fontsize = 13
+label_fontsize = 10
+
+# ============================================================
+# PLOT 1: Monthly Revenue Bar Chart
+# ============================================================
+ax1 = fig.add_subplot(gs[0, 0:2])
+ax1.set_facecolor('#16213e')
+
+colors_bar = sns.color_palette("viridis", 12)
+bars = ax1.bar(sales_data['Month'], sales_data['Revenue'],
+               color=colors_bar, edgecolor='white', linewidth=0.5, alpha=0.9)
+
+for bar, val in zip(bars, sales_data['Revenue']):
+    ax1.text(bar.get_x() + bar.get_width() / 2., bar.get_height() + 500,
+             f'{val // 1000}K', ha='center', va='bottom',
+             fontsize=7, color=text_color, fontweight='bold')
+
+ax1.set_title(' Monthly Revenue', fontsize=title_fontsize,
+              fontweight='bold', color=text_color, pad=10)
+ax1.set_xlabel('Month', fontsize=label_fontsize, color=text_color)
+ax1.set_ylabel('Revenue ', fontsize=label_fontsize, color=text_color)
+ax1.tick_params(colors=text_color, labelsize=8)
+ax1.set_ylim(0, max(sales_data['Revenue']) * 1.15)
+
+# ============================================================
+# PLOT 2: Revenue vs Profit vs Expenses Line Chart
+# ============================================================
+ax2 = fig.add_subplot(gs[0, 2:4])
+ax2.set_facecolor('#16213e')
+
+ax2.plot(sales_data['Month'], sales_data['Revenue'], 'o-',
+         color='#00d2ff', linewidth=2.5, markersize=7, label='Revenue')
+ax2.plot(sales_data['Month'], sales_data['Profit'], 's--',
+         color='#00ff87', linewidth=2.5, markersize=7, label='Profit')
+ax2.plot(sales_data['Month'], sales_data['Expenses'], '^:',
+         color='#ff6b6b', linewidth=2.5, markersize=7, label='Expenses')
+
+ax2.fill_between(sales_data['Month'], sales_data['Revenue'],
+                 alpha=0.1, color='#00d2ff')
+ax2.fill_between(sales_data['Month'], sales_data['Profit'],
+                 alpha=0.1, color='#00ff87')
+
+ax2.set_title('[TREND] Revenue vs Profit vs Expenses',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax2.set_xlabel('Month', fontsize=label_fontsize, color=text_color)
+ax2.set_ylabel('Amount ', fontsize=label_fontsize, color=text_color)
+ax2.legend(fontsize=9, loc='upper left', facecolor='#16213e',
+           edgecolor='white', labelcolor=text_color)
+ax2.tick_params(colors=text_color, labelsize=8)
+plt.setp(ax2.xaxis.get_majorticklabels(), rotation=45)
+
+# ============================================================
+# PLOT 3: Product Category Pie Chart
+# ============================================================
+ax3 = fig.add_subplot(gs[1, 0])
+ax3.set_facecolor('#16213e')
+
+explode = (0.08, 0.05, 0.05, 0.05, 0.05, 0.05)
+colors_pie = sns.color_palette("Set2", 6)
+
+wedges, texts, autotexts = ax3.pie(
+    category_data['Sales'], labels=category_data['Category'],
+    autopct='%1.1f%%', startangle=140, explode=explode,
+    colors=colors_pie, textprops={'fontsize': 8, 'color': text_color},
+    pctdistance=0.8, shadow=True
+)
+
+for autotext in autotexts:
+    autotext.set_fontsize(7)
+    autotext.set_fontweight('bold')
+
+ax3.set_title('[SALES] Sales by Category', fontsize=title_fontsize,
+              fontweight='bold', color=text_color, pad=10)
+
+# ============================================================
+# PLOT 4: Customer Age Distribution
+# ============================================================
+ax4 = fig.add_subplot(gs[1, 1])
+ax4.set_facecolor('#16213e')
+
+sns.histplot(data=demographics, x='Age', kde=True, bins=30,
+             color='#00d2ff', alpha=0.7, ax=ax4, edgecolor='white',
+             linewidth=0.5)
+
+ax4.axvline(demographics['Age'].mean(), color='#ff6b6b',
+            linestyle='--', linewidth=2,
+            label=f"Mean: {demographics['Age'].mean():.0f}")
+ax4.axvline(demographics['Age'].median(), color='#00ff87',
+            linestyle='--', linewidth=2,
+            label=f"Median: {demographics['Age'].median():.0f}")
+
+ax4.set_title('[USERS] Customer Age Distribution',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax4.set_xlabel('Age', fontsize=label_fontsize, color=text_color)
+ax4.set_ylabel('Count', fontsize=label_fontsize, color=text_color)
+ax4.legend(fontsize=8, facecolor='#16213e', edgecolor='white',
+           labelcolor=text_color)
+ax4.tick_params(colors=text_color, labelsize=8)
+
+# ============================================================
+# PLOT 5: Scatter Plot - Income vs Spending Score
+# ============================================================
+ax5 = fig.add_subplot(gs[1, 2:4])
+ax5.set_facecolor('#16213e')
+
+scatter = ax5.scatter(
+    demographics['Income'], demographics['Spending_Score'],
+    c=demographics['Age'], cmap='plasma', alpha=0.6,
+    s=40, edgecolors='white', linewidth=0.3
+)
+
+cbar = plt.colorbar(scatter, ax=ax5, shrink=0.8, pad=0.02)
+cbar.set_label('Age', fontsize=label_fontsize, color=text_color)
+cbar.ax.tick_params(colors=text_color, labelsize=8)
+
+z = np.polyfit(demographics['Income'], demographics['Spending_Score'], 1)
+p = np.poly1d(z)
+x_line = np.linspace(demographics['Income'].min(),
+                     demographics['Income'].max(), 100)
+ax5.plot(x_line, p(x_line), '--', color='#ff6b6b',
+         linewidth=2, label='Trend Line')
+
+ax5.set_title('[SCATTER] Income vs Spending Score',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax5.set_xlabel('Income ', fontsize=label_fontsize, color=text_color)
+ax5.set_ylabel('Spending Score', fontsize=label_fontsize, color=text_color)
+ax5.legend(fontsize=9, facecolor='#16213e', edgecolor='white',
+           labelcolor=text_color)
+ax5.tick_params(colors=text_color, labelsize=8)
+
+# ============================================================
+# PLOT 6: Heatmap - Correlation Matrix
+# ============================================================
+ax6 = fig.add_subplot(gs[2, 0:2])
+ax6.set_facecolor('#16213e')
+
+corr_matrix = correlation_data.corr()
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+
+sns.heatmap(corr_matrix, mask=mask, annot=True, fmt='.2f',
+            cmap='coolwarm', center=0, ax=ax6,
+            linewidths=1, linecolor='white',
+            annot_kws={'size': 9, 'fontweight': 'bold'},
+            cbar_kws={'shrink': 0.8})
+
+ax6.set_title('[CORR] Feature Correlation Heatmap',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax6.tick_params(colors=text_color, labelsize=8)
+plt.setp(ax6.xaxis.get_majorticklabels(), rotation=45, ha='right')
+plt.setp(ax6.yaxis.get_majorticklabels(), rotation=0)
+
+# ============================================================
+# PLOT 7: Box Plot - Regional Spending
+# ============================================================
+ax7 = fig.add_subplot(gs[2, 2:4])
+ax7.set_facecolor('#16213e')
+
+sns.boxplot(data=demographics, x='Region', y='Spending_Score',
+            hue='Gender', palette=['#00d2ff', '#ff6b9e'],
+            ax=ax7, linewidth=1.5, fliersize=3)
+
+sns.stripplot(data=demographics, x='Region', y='Spending_Score',
+              hue='Gender', palette=['#00d2ff', '#ff6b9e'],
+              ax=ax7, size=2, alpha=0.3, dodge=True, legend=False)
+
+ax7.set_title('[BOX] Spending Score by Region & Gender',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax7.set_xlabel('Region', fontsize=label_fontsize, color=text_color)
+ax7.set_ylabel('Spending Score', fontsize=label_fontsize, color=text_color)
+ax7.legend(fontsize=9, loc='upper right', facecolor='#16213e',
+           edgecolor='white', labelcolor=text_color)
+ax7.tick_params(colors=text_color, labelsize=8)
+
+# ============================================================
+# PLOT 8: Time Series - Daily Sales
+# ============================================================
+ax8 = fig.add_subplot(gs[3, 0:2])
+ax8.set_facecolor('#16213e')
+
+ax8.plot(time_series_data['Date'], time_series_data['Daily_Sales'],
+         color='#00d2ff', linewidth=1, alpha=0.8)
+
+window = 30
+rolling_mean = time_series_data['Daily_Sales'].rolling(window=window).mean()
+rolling_std = time_series_data['Daily_Sales'].rolling(window=window).std()
+
+ax8.plot(time_series_data['Date'], rolling_mean,
+         color='#ff6b6b', linewidth=2.5, label=f'{window}-Day Moving Avg')
+ax8.fill_between(time_series_data['Date'],
+                 rolling_mean - rolling_std,
+                 rolling_mean + rolling_std,
+                 alpha=0.15, color='#ff6b6b', label='Std Dev Band')
+
+ax8.set_title('[TIME] Daily Cumulative Sales',
+              fontsize=title_fontsize, fontweight='bold',
+              color=text_color, pad=10)
+ax8.set_xlabel('Date', fontsize=label_fontsize, color=text_color)
+ax8.set_ylabel('Cumulative Sales ', fontsize=label_fontsize,
+               color=text_color)
+ax8.legend(fontsize=9, loc='upper left', facecolor='#16213e',
+           edgecolor='white', labelcolor=text_color)
+ax8.tick_params(colors=text_color, labelsize=8)
+plt.setp(ax8.xaxis.get_majorticklabels(), rotation=30)
+
+# ============================================================
+# PLOT 9: Horizontal Bar - Category Returns
+# ============================================================
+ax9 = fig.add_subplot(gs[3, 2])
+ax9.set_facecolor('#16213e')
+
+sorted_cat = category_data.sort_values('Returns', ascending=True)
+colors_hbar = sns.color_palette("rocket", 6)
+
+ax9.barh(sorted_cat['Category'], sorted_cat['Returns'],
+         color=colors_hbar, edgecolor='white', linewidth=0.5, height=0.6)
+
+for i, (val, cat) in enumerate(zip(sorted_cat['Returns'],
+                                   sorted_cat['Category'])):
+    ax9.text(val + 50, i, f'{val:,}', va='center', fontsize=8,
+             color=text_color, fontweight='bold')
+
+ax9.set_title('[RETURNS] Product Returns', fontsize=title_fontsize,
+              fontweight='bold', color=text_color, pad=10)
+ax9.set_xlabel('Number of Returns', fontsize=label_fontsize,
+               color=text_color)
+ax9.tick_params(colors=text_color, labelsize=8)
+ax9.set_xlim(0, max(sorted_cat['Returns']) * 1.2)
+
+# ============================================================
+# PLOT 10: KPI Donut Chart
+# ============================================================
+ax10 = fig.add_subplot(gs[3, 3])
+ax10.set_facecolor('#16213e')
+
+kpi_value = 73
+kpi_sizes = [kpi_value, 100 - kpi_value]
+kpi_colors = ['#00ff87', '#2d3436']
+
+ax10.pie(kpi_sizes, colors=kpi_colors, startangle=90,
+         wedgeprops={'width': 0.35, 'edgecolor': '#16213e',
+                     'linewidth': 3})
+
+ax10.text(0, 0.05, f'{kpi_value}%', ha='center', va='center',
+          fontsize=36, fontweight='bold', color='#00ff87')
+ax10.text(0, -0.2, 'Target\nAchieved', ha='center', va='center',
+          fontsize=11, color=text_color, fontweight='bold')
+
+ax10.set_title('[TARGET] Annual Sales Target', fontsize=title_fontsize,
+               fontweight='bold', color=text_color, pad=10)
+
+# ============================================================
+# KPI SUMMARY BOXES
+# ============================================================
+
+total_revenue = sales_data['Revenue'].sum()
+total_profit = sales_data['Profit'].sum()
+total_customers = sales_data['Customers'].sum()
+avg_satisfaction = np.random.uniform(4.0, 4.8)
+
+kpi_info = [
+    ('TOTAL REVENUE', f'${total_revenue:,.0f}', '^ 12.5%', '#00d2ff'),
+    ('TOTAL PROFIT', f'${total_profit:,.0f}', '^ 8.3%', '#00ff87'),
+    ('TOTAL CUSTOMERS', f'{total_customers:,}', '^ 15.2%', '#ffd93d'),
+    ('SATISFACTION', f'{avg_satisfaction:.1f}/5.0', '^ 3.1%', '#ff6b9e'),
+]
+
+for i, (title, value, change, color) in enumerate(kpi_info):
+    x_pos = 0.14 + i * 0.22
+    fig.text(x_pos, 0.955, title, ha='center', va='center',
+             fontsize=11, color='#aaa', fontweight='bold',
+             transform=fig.transFigure)
+    fig.text(x_pos, 0.940, value, ha='center', va='center',
+             fontsize=14, color=color, fontweight='bold',
+             transform=fig.transFigure)
+    fig.text(x_pos + 0.06, 0.940, change, ha='center', va='center',
+             fontsize=9, color='#00ff87', fontweight='bold',
+             transform=fig.transFigure)
+
+# ============================================================
+# SAVE (No plt.show() needed with Agg backend)
+# ============================================================
+
+save_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         'business_dashboard.png')
+plt.savefig(save_path, dpi=150, bbox_inches='tight',
+            facecolor='#1a1a2e', edgecolor='none')
+
+print(f"Dashboard saved successfully!")
+print(f"Location: {save_path}")
+print(f"Open the PNG file to view your dashboard.")
+
+# Also try opening it automatically
+try:
+    os.startfile(save_path)
+    print("Opening dashboard image...")
+except Exception:
+    print("Please open the file manually.")
